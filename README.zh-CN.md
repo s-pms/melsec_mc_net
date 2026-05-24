@@ -30,6 +30,30 @@
 - `app/`：Make 流程相关中间产物目录
 - `melsec_mc_net/main.c`：示例与测试入口
 
+## 架构总览
+
+```mermaid
+flowchart LR
+    App[用户应用]
+    Bin[Binary API<br/>melsec_mc_bin.h]
+    Ascii[ASCII API<br/>melsec_mc_ascii.h]
+    Batch[批量 API<br/>melsec_mc_bin_batch.h]
+    Core[地址解析 + 命令打包<br/>melsec_mc_comm.c / melsec_helper.c]
+    Transport[传输层 + 超时 + 重试<br/>socket.c / network_init.c]
+    PLC[PLC / 以太网模块]
+
+    App --> Bin
+    App --> Ascii
+    App --> Batch
+    Bin --> Core
+    Ascii --> Core
+    Batch --> Core
+    Core --> Transport
+    Transport --> PLC
+```
+
+README 只保留高层协作关系。帧字段顺序、Binary/ASCII 差异等低层协议细节，请查看 `docs/melsec_mc_bin_ascii协议api手册.md`。
+
 ## 构建方式
 
 ### Linux / WSL（Make）
@@ -284,6 +308,34 @@ mc_error_code_e mc_get_comm_config(int fd, mc_comm_config_t* config);
 
 - 同一 fd 上的请求按事务级串行化（发送 + 接收在同一锁中完成），可避免多线程响应交叉。
 - 不同连接间可并发执行。
+
+### 请求生命周期
+
+```mermaid
+sequenceDiagram
+    participant Caller as 用户代码
+    participant API as mc_read_* / mc_write_*
+    participant Lock as 按 fd 的事务锁
+    participant Transport as socket.c
+    participant PLC as PLC
+
+    Caller->>API: 发起读写请求
+    API->>API: 参数校验 + 地址解析
+    API->>API: 构建 MC 核心命令
+    API->>API: 打包 Binary/ASCII 帧
+    API->>Lock: lock(fd)
+    Lock-->>API: 获得事务执行权
+    API->>Transport: 发送请求
+    Transport->>PLC: 协议报文
+    PLC-->>Transport: 响应报文
+    Transport-->>API: 返回响应载荷
+    API->>API: 解析响应 + 解码结果
+    API->>Lock: unlock(fd)
+    API-->>Caller: 标量结果 / 堆字符串
+
+    Note over Lock: 同一 fd 上的调用会按完整事务串行化。
+    Note over Caller,PLC: 不同 fd 的调用仍可并发执行。
+```
 
 ## 压测入口
 

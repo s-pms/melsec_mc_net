@@ -30,6 +30,30 @@ The library exposes typed read/write APIs, PLC remote control APIs, and batch AP
 - `app/`: build artifacts/dependency files for the Make-based flow
 - `main.c` in `melsec_mc_net/`: example and test entry
 
+## Architecture Overview
+
+```mermaid
+flowchart LR
+    App[User Application]
+    Bin[Binary API<br/>melsec_mc_bin.h]
+    Ascii[ASCII API<br/>melsec_mc_ascii.h]
+    Batch[Batch API<br/>melsec_mc_bin_batch.h]
+    Core[Address Parsing + Command Packing<br/>melsec_mc_comm.c / melsec_helper.c]
+    Transport[Transport + Timeout + Retry<br/>socket.c / network_init.c]
+    PLC[PLC / Ethernet Module]
+
+    App --> Bin
+    App --> Ascii
+    App --> Batch
+    Bin --> Core
+    Ascii --> Core
+    Batch --> Core
+    Core --> Transport
+    Transport --> PLC
+```
+
+README keeps the high-level interaction model. For frame-level field layouts and binary/ASCII protocol details, see `docs/melsec_mc_bin_ascii协议api手册.md`.
+
 ## Build
 
 ### Linux / WSL (Make)
@@ -284,6 +308,34 @@ For easier migration and one-to-one mapping, the full address list is kept below
 
 - Requests on the same file descriptor are serialized at transaction level (send + receive) to prevent response interleaving across threads.
 - You can still run parallel workloads across different connections.
+
+### Request Lifecycle
+
+```mermaid
+sequenceDiagram
+    participant Caller as User Code
+    participant API as mc_read_* / mc_write_*
+    participant Lock as Per-fd Transaction Lock
+    participant Transport as socket.c
+    participant PLC as PLC
+
+    Caller->>API: read/write request
+    API->>API: validate parameters + parse address
+    API->>API: build MC core command
+    API->>API: pack binary/ascii frame
+    API->>Lock: lock(fd)
+    Lock-->>API: transaction granted
+    API->>Transport: send request
+    Transport->>PLC: protocol frame
+    PLC-->>Transport: response frame
+    Transport-->>API: response payload
+    API->>API: parse response + decode value
+    API->>Lock: unlock(fd)
+    API-->>Caller: scalar result / heap string
+
+    Note over Lock: Calls on the same fd are serialized as one transaction.
+    Note over Caller,PLC: Calls using different fds can still run concurrently.
+```
 
 ## Stress Test Entry
 
