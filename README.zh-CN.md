@@ -102,13 +102,13 @@ char* text = NULL;
 if (mc_read_string(fd, "D300", 8, &text) == MC_ERROR_CODE_SUCCESS) {
     /* text 由调用方持有，且为 NUL 结尾 */
     printf("text=%s\n", text);
-    free(text);
+    mc_free_string(text);
 }
 
 char* plc_type = NULL;
 if (mc_read_plc_type(fd, &plc_type) == MC_ERROR_CODE_SUCCESS) {
     /* 使用 plc_type */
-    free(plc_type);
+    mc_free_string(plc_type);
 }
 ```
 
@@ -125,7 +125,14 @@ bool mc_disconnect(int fd);
 
 - `mc_read_short` 这类标量读取接口，以及 `mc_read_int32_batch` 这类批量接口，都是写入调用方提供的缓冲区，库本身不会为输出结果分配内存。
 - `mc_read_string`、`mc_ascii_read_string`、`mc_read_plc_type`、`mc_ascii_read_plc_type` 会为返回字符串分配堆内存。
-- 这几类字符串接口在失败时会把输出指针设为 `NULL`；成功时返回由调用方持有的 NUL 结尾字符串，需要调用方在使用完后调用 `free()` 释放。
+- 这几类字符串接口在失败时会把输出指针设为 `NULL`；成功时返回由调用方持有的 NUL 结尾字符串，建议调用方使用 `mc_free_string()` 或 `mc_free_buffer()` 释放。
+
+内存释放辅助接口：
+
+```c
+void mc_free_buffer(void* buffer);
+void mc_free_string(char* value);
+```
 
 示例：
 
@@ -134,7 +141,7 @@ char* value = NULL;
 mc_error_code_e ret = mc_read_string(fd, "D300", 8, &value);
 if (ret == MC_ERROR_CODE_SUCCESS) {
     printf("value=%s\n", value);
-    free(value);
+    mc_free_string(value);
 }
 ```
 
@@ -153,7 +160,7 @@ mc_error_code_e mc_read_double(int fd, const char* address, double* val);
 mc_error_code_e mc_read_string(int fd, const char* address, int length, char** val);
 ```
 
-`mc_read_string` 会分配返回缓冲区，成功后需要调用方释放 `*val`。
+`mc_read_string` 会分配返回缓冲区，成功后建议调用 `mc_free_string(*val)` 或 `mc_free_buffer(*val)`。
 
 ### 单值写入
 
@@ -199,7 +206,7 @@ mc_error_code_e mc_remote_reset(int fd);
 mc_error_code_e mc_read_plc_type(int fd, char** type);
 ```
 
-`mc_read_plc_type` 会分配 PLC 型号字符串，成功后需要调用方释放 `*type`。
+`mc_read_plc_type` 会分配 PLC 型号字符串，成功后建议调用 `mc_free_string(*type)` 或 `mc_free_buffer(*type)`。
 
 ### ASCII 接口
 

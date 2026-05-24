@@ -7,6 +7,16 @@
 #include "utill.h"
 #include <string.h>
 
+void mc_free_buffer(void* buffer) {
+	if (buffer != NULL) {
+		free(buffer);
+	}
+}
+
+void mc_free_string(char* value) {
+	mc_free_buffer(value);
+}
+
 void short2bytes(short i, byte* bytes) {
 	int size = 2;
 	memset(bytes, 0, sizeof(byte) * size);

@@ -23,6 +23,12 @@ typedef unsigned int uint32;
 typedef long long int64;
 typedef unsigned long long uint64;
 
+/* Release heap memory returned by the library. NULL is allowed. */
+void mc_free_buffer(void* buffer);
+
+/* Convenience helper for string-returning APIs such as mc_read_string/mc_read_plc_type. */
+void mc_free_string(char* value);
+
 #define RELEASE_DATA(addr) { if(addr != NULL) { free(addr);} }
 
 typedef enum _tag_mc_error_code {

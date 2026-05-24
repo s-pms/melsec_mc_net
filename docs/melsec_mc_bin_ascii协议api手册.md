@@ -77,7 +77,7 @@ mc_error_code_e mc_read_int64(int fd, const char* address, int64 *val);  //读�
 mc_error_code_e mc_read_uint64(int fd, const char* address, uint64 *val); //读取设备的uint64类型的数据
 mc_error_code_e mc_read_float(int fd, const char* address, float *val);  //读取设备的float类型的数据
 mc_error_code_e mc_read_double(int fd, const char* address, double *val); ////读取设备的double类型的数据
-mc_error_code_e mc_read_string(int fd, const char* address, int length, char **val); //读取设备的字符串数据，编码为ASCII 需要调用free方法释放
+mc_error_code_e mc_read_string(int fd, const char* address, int length, char **val); //读取设备的字符串数据，成功时返回 NUL 结尾字符串，建议调用 mc_free_string()/mc_free_buffer() 释放
 ```
 
 ### 3.写入数据
@@ -101,7 +101,26 @@ mc_error_code_e mc_write_string(int fd, const char* address, int length, const c
 mc_error_code_e mc_remote_run(int fd);  //远程Stop操作
 mc_error_code_e mc_remote_stop(int fd); //远程Run操作
 mc_error_code_e mc_remote_reset(int fd); //远程Reset操作
-mc_error_code_e mc_read_plc_type(int fd, char** type); //读取PLC的型号信息
+mc_error_code_e mc_read_plc_type(int fd, char** type); //读取PLC的型号信息，成功时建议调用 mc_free_string()/mc_free_buffer() 释放
+void mc_free_buffer(void* buffer); //释放库返回的堆内存，NULL 安全
+void mc_free_string(char* value); //释放字符串返回值，NULL 安全
+```
+
+### 5.内存所有权与释放
+
+- `mc_read_bool`、`mc_read_short` 以及批量读取接口，都是写入调用方提供的缓冲区，库本身不会为这些输出参数分配内存。
+- `mc_read_string`、`mc_ascii_read_string`、`mc_read_plc_type`、`mc_ascii_read_plc_type` 会返回由库内部分配的堆内存。
+- 这几类字符串接口在失败时会把输出指针置为 `NULL`；成功时返回由调用方持有的 NUL 结尾字符串。
+- 推荐使用 `mc_free_string()` 释放字符串，或使用更通用的 `mc_free_buffer()`。直接调用 `free()` 也兼容，但不推荐作为公开用法。
+
+示例：
+
+```c
+char* type = NULL;
+if (mc_read_plc_type(fd, &type) == MC_ERROR_CODE_SUCCESS) {
+  printf("plc type: %s\n", type);
+  mc_free_string(type);
+}
 ```
 
 ## ASCII 专章（独立）
@@ -335,7 +354,9 @@ typedef mc_error_code_e (*pmc_read_int64)(int fd, const char *address, int64 *va
 typedef mc_error_code_e (*pmc_read_uint64)(int fd, const char *address, uint64 *val);
 typedef mc_error_code_e (*pmc_read_float)(int fd, const char *address, float *val);
 typedef mc_error_code_e (*pmc_read_double)(int fd, const char *address, double *val);
-typedef mc_error_code_e (*pmc_read_string)(int fd, const char *address, int length, const char *val);
+typedef mc_error_code_e (*pmc_read_string)(int fd, const char *address, int length, char **val);
+typedef void (*pmc_mc_free_buffer)(void *buffer);
+typedef void (*pmc_mc_free_string)(char *value);
 
 pmc_mc_connect mc_connect;
 pmc_mc_disconnect mc_disconnect;
@@ -361,6 +382,8 @@ pmc_read_uint64 mc_read_uint64;
 pmc_read_float mc_read_float;
 pmc_read_double mc_read_double;
 pmc_read_string mc_read_string;
+pmc_mc_free_buffer mc_free_buffer;
+pmc_mc_free_string mc_free_string;
 
 void libso_fun(char *szdllpath)
 {
@@ -395,6 +418,8 @@ void libso_fun(char *szdllpath)
  mc_read_float = (pmc_read_float)dlsym(handle_so, "mc_read_float");
  mc_read_double = (pmc_read_double)dlsym(handle_so, "mc_read_double");
  mc_read_string = (pmc_read_string)dlsym(handle_so, "mc_read_string");
+ mc_free_buffer = (pmc_mc_free_buffer)dlsym(handle_so, "mc_free_buffer");
+ mc_free_string = (pmc_mc_free_string)dlsym(handle_so, "mc_free_string");
  return;
 }
 #endif
@@ -432,7 +457,7 @@ int main(int argc, char **argv)
  char* type = NULL;
  ret = mc_read_plc_type(fd, &type);
  printf("plc type: %s\n", type);
- free(type);
+ mc_free_string(type);
 #endif
 
  const int TEST_COUNT = 5000;
@@ -552,7 +577,7 @@ int main(int argc, char **argv)
   char *str_val = NULL;
   ret = mc_read_string(fd, "D100", length, &str_val);
   printf("Read\t D100 \tstring:\t %s\n", str_val);
-  free(str_val);
+  mc_free_string(str_val);
   GET_RESULT(ret);
 
 #ifdef _WIN32

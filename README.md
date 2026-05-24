@@ -102,13 +102,13 @@ char* text = NULL;
 if (mc_read_string(fd, "D300", 8, &text) == MC_ERROR_CODE_SUCCESS) {
     /* text is caller-owned and NUL-terminated */
     printf("text=%s\n", text);
-    free(text);
+    mc_free_string(text);
 }
 
 char* plc_type = NULL;
 if (mc_read_plc_type(fd, &plc_type) == MC_ERROR_CODE_SUCCESS) {
     /* use plc_type */
-    free(plc_type);
+    mc_free_string(plc_type);
 }
 ```
 
@@ -125,7 +125,14 @@ bool mc_disconnect(int fd);
 
 - Scalar read APIs such as `mc_read_short` and batch APIs such as `mc_read_int32_batch` write into caller-provided buffers; the library does not allocate output memory for those APIs.
 - `mc_read_string`, `mc_ascii_read_string`, `mc_read_plc_type`, and `mc_ascii_read_plc_type` allocate heap memory for the returned string.
-- These string-returning APIs set the output pointer to `NULL` on failure. On success they return a caller-owned, NUL-terminated buffer that must be released with `free()`.
+- These string-returning APIs set the output pointer to `NULL` on failure. On success they return a caller-owned, NUL-terminated buffer that should be released with `mc_free_string()` or `mc_free_buffer()`.
+
+Memory helper APIs:
+
+```c
+void mc_free_buffer(void* buffer);
+void mc_free_string(char* value);
+```
 
 Example:
 
@@ -134,7 +141,7 @@ char* value = NULL;
 mc_error_code_e ret = mc_read_string(fd, "D300", 8, &value);
 if (ret == MC_ERROR_CODE_SUCCESS) {
     printf("value=%s\n", value);
-    free(value);
+    mc_free_string(value);
 }
 ```
 
@@ -154,6 +161,7 @@ mc_error_code_e mc_read_string(int fd, const char* address, int length, char** v
 ```
 
 `mc_read_string` allocates the returned buffer. The caller must free `*val` after a successful call.
+Prefer `mc_free_string(*val)` or `mc_free_buffer(*val)`.
 
 ### Single-value Write
 
@@ -200,6 +208,7 @@ mc_error_code_e mc_read_plc_type(int fd, char** type);
 ```
 
 `mc_read_plc_type` allocates the returned model string. The caller must free `*type` after a successful call.
+Prefer `mc_free_string(*type)` or `mc_free_buffer(*type)`.
 
 ### ASCII APIs
 
