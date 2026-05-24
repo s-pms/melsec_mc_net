@@ -1120,9 +1120,10 @@ mc_error_code_e mc_read_double(int fd, const char* address, double* val)
 
 mc_error_code_e mc_read_string(int fd, const char* address, int length, char** val)
 {
-	if (fd <= 0 || address == NULL || length <= 0)
+	if (fd <= 0 || address == NULL || length <= 0 || val == NULL)
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 
+	*val = NULL;
 	mc_error_code_e ret = MC_ERROR_CODE_FAILED;
 	byte_array_info read_data;
 	memset(&read_data, 0, sizeof(read_data));
@@ -1130,16 +1131,19 @@ mc_error_code_e mc_read_string(int fd, const char* address, int length, char** v
 	ret = read_word_value(fd, address, read_len / 2, &read_data);
 	if (ret == MC_ERROR_CODE_SUCCESS && read_data.length >= read_len)
 	{
-		char* ret_str = (char*)malloc(read_len);
+		char* ret_str = (char*)malloc((size_t)length + 1);
 		if (ret_str != NULL)
 		{
-			memset(ret_str, 0, read_len);
-			memcpy(ret_str, read_data.data, read_len);
+			memset(ret_str, 0, (size_t)length + 1);
+			memcpy(ret_str, read_data.data, (size_t)length);
 			RELEASE_DATA(read_data.data);
 			*val = ret_str;
 		}
 		else
+		{
+			RELEASE_DATA(read_data.data);
 			ret = MC_ERROR_CODE_MALLOC_FAILED;
+		}
 	}
 	return ret;
 }

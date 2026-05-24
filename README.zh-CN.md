@@ -98,6 +98,13 @@ mc_read_short(fd, "D100", &s);
 
 mc_write_int32(fd, "D200", 12345);
 
+char* text = NULL;
+if (mc_read_string(fd, "D300", 8, &text) == MC_ERROR_CODE_SUCCESS) {
+    /* text 由调用方持有，且为 NUL 结尾 */
+    printf("text=%s\n", text);
+    free(text);
+}
+
 char* plc_type = NULL;
 if (mc_read_plc_type(fd, &plc_type) == MC_ERROR_CODE_SUCCESS) {
     /* 使用 plc_type */
@@ -114,6 +121,23 @@ int mc_connect(char* ip_addr, int port, byte network_addr, byte station_addr);
 bool mc_disconnect(int fd);
 ```
 
+### 内存所有权
+
+- `mc_read_short` 这类标量读取接口，以及 `mc_read_int32_batch` 这类批量接口，都是写入调用方提供的缓冲区，库本身不会为输出结果分配内存。
+- `mc_read_string`、`mc_ascii_read_string`、`mc_read_plc_type`、`mc_ascii_read_plc_type` 会为返回字符串分配堆内存。
+- 这几类字符串接口在失败时会把输出指针设为 `NULL`；成功时返回由调用方持有的 NUL 结尾字符串，需要调用方在使用完后调用 `free()` 释放。
+
+示例：
+
+```c
+char* value = NULL;
+mc_error_code_e ret = mc_read_string(fd, "D300", 8, &value);
+if (ret == MC_ERROR_CODE_SUCCESS) {
+    printf("value=%s\n", value);
+    free(value);
+}
+```
+
 ### 单值读取
 
 ```c
@@ -128,6 +152,8 @@ mc_error_code_e mc_read_float(int fd, const char* address, float* val);
 mc_error_code_e mc_read_double(int fd, const char* address, double* val);
 mc_error_code_e mc_read_string(int fd, const char* address, int length, char** val);
 ```
+
+`mc_read_string` 会分配返回缓冲区，成功后需要调用方释放 `*val`。
 
 ### 单值写入
 
@@ -173,6 +199,8 @@ mc_error_code_e mc_remote_reset(int fd);
 mc_error_code_e mc_read_plc_type(int fd, char** type);
 ```
 
+`mc_read_plc_type` 会分配 PLC 型号字符串，成功后需要调用方释放 `*type`。
+
 ### ASCII 接口
 
 ASCII 模式接口与 binary 语义一致，函数名前缀为 `mc_ascii_`，例如：
@@ -185,6 +213,8 @@ mc_error_code_e mc_ascii_read_int32(int fd, const char* address, int32* val);
 mc_error_code_e mc_ascii_write_double(int fd, const char* address, double val);
 mc_error_code_e mc_ascii_read_string(int fd, const char* address, int length, char** val);
 ```
+
+`mc_ascii_read_string` 的所有权规则与 `mc_read_string` 相同。
 
 头文件：`melsec_mc_ascii.h`
 
@@ -253,9 +283,7 @@ mc_error_code_e mc_get_comm_config(int fd, mc_comm_config_t* config);
 `melsec_mc_net/main.c` 已支持按协议切换压测：
 
 - 在 `test_protocol` 中设置 `"bin"` 或 `"ascii"`
-- 两种协议均走同一压测流程：
-    - `run_same_fd_stress`
-    - `run_multi_fd_stress`
+- 两种协议均走同一压测流程：`run_same_fd_stress` 和 `run_multi_fd_stress`。
 
 ## 使用限制
 
@@ -272,7 +300,7 @@ mc_error_code_e mc_get_comm_config(int fd, mc_comm_config_t* config);
 
 - Copyright (c) 2022-2026 wqliceman. All rights reserved.
 - GitHub 用户名：iceman
-- 邮箱：wqliceman@gmail.com
+- 邮箱：[wqliceman@gmail.com](mailto:wqliceman@gmail.com)
 
 ## 许可证
 

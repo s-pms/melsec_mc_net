@@ -23,7 +23,13 @@ mc_error_code_e mc_read_int64(int fd, const char* address, int64* val);
 mc_error_code_e mc_read_uint64(int fd, const char* address, uint64* val);
 mc_error_code_e mc_read_float(int fd, const char* address, float* val);
 mc_error_code_e mc_read_double(int fd, const char* address, double* val);
-mc_error_code_e mc_read_string(int fd, const char* address, int length, char** val); //val needs to be freed manually
+/*
+ * Reads an ASCII string from the PLC into a newly allocated, NUL-terminated buffer.
+ * On entry, val must point to a caller-owned char* variable.
+ * On success, *val receives heap memory owned by the caller and must be released with free().
+ * On failure, *val is set to NULL and no cleanup is required.
+ */
+mc_error_code_e mc_read_string(int fd, const char* address, int length, char** val);
 
 // Write functions for different data types
 mc_error_code_e mc_write_bool(int fd, const char* address, bool val);
@@ -41,6 +47,11 @@ mc_error_code_e mc_write_string(int fd, const char* address, int length, const c
 mc_error_code_e mc_remote_run(int fd);   // Run PLC remotely
 mc_error_code_e mc_remote_stop(int fd);  // Stop PLC remotely
 mc_error_code_e mc_remote_reset(int fd); // Reset PLC remotely
-mc_error_code_e mc_read_plc_type(int fd, char** type); // Read PLC type, type needs to be freed manually
+/*
+ * Reads the PLC model string into a newly allocated, NUL-terminated buffer.
+ * On success, *type becomes caller-owned heap memory and must be released with free().
+ * On failure, *type is set to NULL.
+ */
+mc_error_code_e mc_read_plc_type(int fd, char** type);
 
 #endif //__H_MELSECMCNET_H__

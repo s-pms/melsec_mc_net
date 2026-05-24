@@ -23,6 +23,11 @@ mc_error_code_e mc_ascii_read_int64(int fd, const char* address, int64* val);
 mc_error_code_e mc_ascii_read_uint64(int fd, const char* address, uint64* val);
 mc_error_code_e mc_ascii_read_float(int fd, const char* address, float* val);
 mc_error_code_e mc_ascii_read_double(int fd, const char* address, double* val);
+/*
+ * Reads an ASCII string from the PLC into a newly allocated, NUL-terminated buffer.
+ * On success, *val becomes caller-owned heap memory and must be released with free().
+ * On failure, *val is set to NULL.
+ */
 mc_error_code_e mc_ascii_read_string(int fd, const char* address, int length, char** val);
 
 // Write functions for different data types
@@ -41,6 +46,11 @@ mc_error_code_e mc_ascii_write_string(int fd, const char* address, int length, c
 mc_error_code_e mc_ascii_remote_run(int fd);
 mc_error_code_e mc_ascii_remote_stop(int fd);
 mc_error_code_e mc_ascii_remote_reset(int fd);
+/*
+ * Reads the PLC model string into a newly allocated, NUL-terminated buffer.
+ * On success, *type becomes caller-owned heap memory and must be released with free().
+ * On failure, *type is set to NULL.
+ */
 mc_error_code_e mc_ascii_read_plc_type(int fd, char** type);
 
 #endif // __H_MELSECMCASCII_H__

@@ -98,6 +98,13 @@ mc_read_short(fd, "D100", &s);
 
 mc_write_int32(fd, "D200", 12345);
 
+char* text = NULL;
+if (mc_read_string(fd, "D300", 8, &text) == MC_ERROR_CODE_SUCCESS) {
+    /* text is caller-owned and NUL-terminated */
+    printf("text=%s\n", text);
+    free(text);
+}
+
 char* plc_type = NULL;
 if (mc_read_plc_type(fd, &plc_type) == MC_ERROR_CODE_SUCCESS) {
     /* use plc_type */
@@ -114,6 +121,23 @@ int mc_connect(char* ip_addr, int port, byte network_addr, byte station_addr);
 bool mc_disconnect(int fd);
 ```
 
+### Memory Ownership
+
+- Scalar read APIs such as `mc_read_short` and batch APIs such as `mc_read_int32_batch` write into caller-provided buffers; the library does not allocate output memory for those APIs.
+- `mc_read_string`, `mc_ascii_read_string`, `mc_read_plc_type`, and `mc_ascii_read_plc_type` allocate heap memory for the returned string.
+- These string-returning APIs set the output pointer to `NULL` on failure. On success they return a caller-owned, NUL-terminated buffer that must be released with `free()`.
+
+Example:
+
+```c
+char* value = NULL;
+mc_error_code_e ret = mc_read_string(fd, "D300", 8, &value);
+if (ret == MC_ERROR_CODE_SUCCESS) {
+    printf("value=%s\n", value);
+    free(value);
+}
+```
+
 ### Single-value Read
 
 ```c
@@ -128,6 +152,8 @@ mc_error_code_e mc_read_float(int fd, const char* address, float* val);
 mc_error_code_e mc_read_double(int fd, const char* address, double* val);
 mc_error_code_e mc_read_string(int fd, const char* address, int length, char** val);
 ```
+
+`mc_read_string` allocates the returned buffer. The caller must free `*val` after a successful call.
 
 ### Single-value Write
 
@@ -173,6 +199,8 @@ mc_error_code_e mc_remote_reset(int fd);
 mc_error_code_e mc_read_plc_type(int fd, char** type);
 ```
 
+`mc_read_plc_type` allocates the returned model string. The caller must free `*type` after a successful call.
+
 ### ASCII APIs
 
 ASCII mode uses the same semantic API set with `mc_ascii_` prefix, for example:
@@ -185,6 +213,8 @@ mc_error_code_e mc_ascii_read_int32(int fd, const char* address, int32* val);
 mc_error_code_e mc_ascii_write_double(int fd, const char* address, double val);
 mc_error_code_e mc_ascii_read_string(int fd, const char* address, int length, char** val);
 ```
+
+`mc_ascii_read_string` follows the same ownership contract as `mc_read_string`.
 
 Header: `melsec_mc_ascii.h`
 
@@ -251,9 +281,7 @@ For easier migration and one-to-one mapping, the full address list is kept below
 `melsec_mc_net/main.c` supports stress testing with protocol selection:
 
 - Set `test_protocol` to `"bin"` or `"ascii"`
-- Same test workflow is used for both modes:
-    - `run_same_fd_stress`
-    - `run_multi_fd_stress`
+- Same test workflow is used for both modes: `run_same_fd_stress` and `run_multi_fd_stress`.
 
 ## Limitations
 
@@ -270,7 +298,7 @@ For easier migration and one-to-one mapping, the full address list is kept below
 
 - Copyright (c) 2022-2026 wqliceman. All rights reserved.
 - GitHub: [iceman](https://github.com/iceman)
-- Email: wqliceman@gmail.com
+- Email: [wqliceman@gmail.com](mailto:wqliceman@gmail.com)
 
 ## License
 
