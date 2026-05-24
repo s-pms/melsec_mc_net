@@ -296,7 +296,7 @@ static int run_ascii_api_smoke(const char* ip, int port)
             if (ret != MC_ERROR_CODE_SUCCESS || rstr == NULL || memcmp(rstr, wstr, strlen(wstr)) != 0) {
                 strict_fail++;
             }
-            RELEASE_DATA(rstr);
+            mc_free_string(rstr);
         }
         else {
             strict_fail++;
@@ -319,7 +319,7 @@ static int run_ascii_api_smoke(const char* ip, int port)
         if (ret == MC_ERROR_CODE_SUCCESS && plc_type != NULL) {
             printf("[ascii] plc_type=%s\n", plc_type);
         }
-        RELEASE_DATA(plc_type);
+        mc_free_string(plc_type);
     }
     */
 
