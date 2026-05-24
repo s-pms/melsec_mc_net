@@ -1,6 +1,6 @@
 export BUILD_ROOT = $(shell pwd)
 
-export INCLUDE_PATH = $(BUILD_ROOT)/include
+export INCLUDE_PATH = $(BUILD_ROOT)/melsec_mc_net
 
 BUILD_DIR = $(BUILD_ROOT)/melsec_mc_net/
 

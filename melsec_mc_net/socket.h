@@ -31,6 +31,10 @@ int mc_open_tcp_client_socket_with_config(char* destIp, short destPort, mc_comm_
 
 void mc_remove_connection_config(int fd);
 
+// Low-level transport helpers for callers that already hold a transaction lock.
+int mc_write_msg_unlocked(int fd, void* ptr, int nbytes);
+int mc_read_msg_unlocked(int fd, void* ptr, int nbytes);
+
 int mc_write_msg(int fd, void* ptr, int nbytes);
 int mc_read_msg(int fd, void* ptr, int nbytes);
 int mc_open_tcp_client_socket(char* ip, short port);

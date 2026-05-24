@@ -36,14 +36,11 @@ static struct {
 	bool in_use;                // Whether it is in use
 } connection_configs[MAX_CONNECTIONS] = { 0 };
 
-int mc_write_msg(int fd, void* buf, int nbytes) {
+static int mc_write_msg_impl(int fd, void* buf, int nbytes) {
 	if (fd <= 0 || buf == NULL || nbytes <= 0) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Send message parameter error");
 		return -1;
 	}
-
-	// Lock protection
-	mc_mutex_lock(&g_connection_mutex);
 
 	int nleft, nwritten;
 	char* ptr = (char*)buf;
@@ -57,7 +54,6 @@ int mc_write_msg(int fd, void* buf, int nbytes) {
 				continue;
 			else {
 				mc_log_error(MC_ERROR_CODE_SOCKET_SEND_FAILED, "Failed to send message");
-				mc_mutex_unlock(&g_connection_mutex);
 				return -1;
 			}
 #else
@@ -65,7 +61,6 @@ int mc_write_msg(int fd, void* buf, int nbytes) {
 				continue;
 			else {
 				mc_log_error(MC_ERROR_CODE_SOCKET_SEND_FAILED, "Failed to send message");
-				mc_mutex_unlock(&g_connection_mutex);
 				return -1;
 			}
 #endif
@@ -75,20 +70,28 @@ int mc_write_msg(int fd, void* buf, int nbytes) {
 			ptr += nwritten;
 		}
 	}
-
-	// Unlock
-	mc_mutex_unlock(&g_connection_mutex);
 	return (nbytes - nleft);
 }
 
-int mc_read_msg(int fd, void* buf, int nbytes) {
+int mc_write_msg_unlocked(int fd, void* buf, int nbytes) {
+	return mc_write_msg_impl(fd, buf, nbytes);
+}
+
+int mc_write_msg(int fd, void* buf, int nbytes) {
+	if (mc_mutex_lock(&g_connection_mutex) != MC_ERROR_CODE_SUCCESS) {
+		return -1;
+	}
+
+	int ret = mc_write_msg_impl(fd, buf, nbytes);
+	mc_mutex_unlock(&g_connection_mutex);
+	return ret;
+}
+
+static int mc_read_msg_impl(int fd, void* buf, int nbytes) {
 	if (fd <= 0 || buf == NULL || nbytes <= 0) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Receive message parameter error");
 		return -1;
 	}
-
-	// Lock protection
-	mc_mutex_lock(&g_connection_mutex);
 
 	int nleft, nread;
 	char* ptr = (char*)buf;
@@ -107,7 +110,6 @@ int mc_read_msg(int fd, void* buf, int nbytes) {
 			}
 			else {
 				mc_log_error(MC_ERROR_CODE_FAILED, "Failed to receive message");
-				mc_mutex_unlock(&g_connection_mutex);
 				return -1;
 			}
 #else
@@ -116,7 +118,6 @@ int mc_read_msg(int fd, void* buf, int nbytes) {
 			}
 			else {
 				mc_log_error(MC_ERROR_CODE_FAILED, "Failed to receive message");
-				mc_mutex_unlock(&g_connection_mutex);
 				return -1;
 			}
 #endif
@@ -126,10 +127,21 @@ int mc_read_msg(int fd, void* buf, int nbytes) {
 			ptr += nread;
 		}
 	}
-
-	// Unlock
-	mc_mutex_unlock(&g_connection_mutex);
 	return (nbytes - nleft);
+}
+
+int mc_read_msg_unlocked(int fd, void* buf, int nbytes) {
+	return mc_read_msg_impl(fd, buf, nbytes);
+}
+
+int mc_read_msg(int fd, void* buf, int nbytes) {
+	if (mc_mutex_lock(&g_connection_mutex) != MC_ERROR_CODE_SUCCESS) {
+		return -1;
+	}
+
+	int ret = mc_read_msg_impl(fd, buf, nbytes);
+	mc_mutex_unlock(&g_connection_mutex);
+	return ret;
 }
 
 int mc_open_tcp_client_socket_with_config2(char* destIp, short destPort, mc_comm_config_t config) {

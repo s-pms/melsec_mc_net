@@ -526,7 +526,7 @@ bool mc_try_send_msg(int fd, byte_array_info* in_bytes)
 	int retry_times = 0;
 	while (retry_times < MAX_RETRY_TIMES) {
 		int need_send = in_bytes->length;
-		int real_sends = mc_write_msg(fd, in_bytes->data, need_send);
+		int real_sends = mc_write_msg_unlocked(fd, in_bytes->data, need_send);
 		if (real_sends == need_send) {
 			break;
 		}
