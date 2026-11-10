@@ -14,3 +14,6 @@ jobs:
 
       - name: Build with Make
         run: make
+
+      - name: Run regression tests with sanitizers
+        run: sh tests/run.sh

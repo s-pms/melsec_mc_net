@@ -305,7 +305,24 @@ mc_error_code_e read_bool_value(int fd, const char* address, int length, byte_ar
 	// Parse response
 	ret = mc_parse_read_response(response, out_bytes);
 	if (ret == MC_ERROR_CODE_SUCCESS) {
-		extract_actual_bool_data(out_bytes);
+		if (out_bytes->length != (length + 1) / 2) {
+			RELEASE_DATA(out_bytes->data);
+			out_bytes->data = NULL;
+			out_bytes->length = 0;
+			ret = MC_ERROR_CODE_RESPONSE_HEADER_FAILED;
+		}
+		else {
+			extract_actual_bool_data(out_bytes);
+			if (out_bytes->length != ((length + 1) / 2) * 2) {
+				RELEASE_DATA(out_bytes->data);
+				out_bytes->data = NULL;
+				out_bytes->length = 0;
+				ret = MC_ERROR_CODE_MALLOC_FAILED;
+			}
+			else {
+				out_bytes->length = length;
+			}
+		}
 	}
 	else {
 		mc_log_error(ret, "Parse read response failed");
@@ -348,7 +365,7 @@ mc_error_code_e read_word_value(int fd, const char* address, int length, byte_ar
  */
 mc_error_code_e read_address_data(int fd, melsec_mc_address_data address_data, byte_array_info* out_bytes)
 {
-	if (fd <= 0 || out_bytes == NULL) {
+	if (fd <= 0 || out_bytes == NULL || address_data.length <= 0 || address_data.length > 65535) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Read address data parameter error: Invalid parameters");
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}
@@ -391,6 +408,12 @@ mc_error_code_e read_address_data(int fd, melsec_mc_address_data address_data, b
 
 	// Parse response
 	ret = mc_parse_read_response(response, out_bytes);
+	if (ret == MC_ERROR_CODE_SUCCESS && out_bytes->length != address_data.length * 2) {
+		RELEASE_DATA(out_bytes->data);
+		out_bytes->data = NULL;
+		out_bytes->length = 0;
+		ret = MC_ERROR_CODE_RESPONSE_HEADER_FAILED;
+	}
 	if (ret != MC_ERROR_CODE_SUCCESS) {
 		mc_log_error(ret, "Parse read response failed");
 	}
@@ -412,6 +435,7 @@ mc_error_code_e write_bool_value(int fd, const char* address, int length, bool_a
 {
 	if (fd <= 0 || address == NULL || length <= 0 || in_bytes.data == NULL) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Write boolean value parameter error: Invalid parameters");
+		RELEASE_DATA(in_bytes.data);
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}
 
@@ -421,6 +445,7 @@ mc_error_code_e write_bool_value(int fd, const char* address, int length, bool_a
 	// Parse address
 	if (!mc_analysis_address(address, length, &address_data)) {
 		mc_log_error(MC_ERROR_CODE_PARSE_ADDRESS_FAILED, "Parse address failed: Invalid address format");
+		RELEASE_DATA(in_bytes.data);
 		return MC_ERROR_CODE_PARSE_ADDRESS_FAILED;
 	}
 
@@ -480,8 +505,10 @@ mc_error_code_e write_bool_value(int fd, const char* address, int length, bool_a
 mc_error_code_e write_word_value(int fd, const char* address, int length, byte_array_info in_bytes)
 {
 	melsec_mc_address_data address_data;
-	if (!mc_analysis_address(address, length, &address_data))
+	if (!mc_analysis_address(address, length, &address_data)) {
+		RELEASE_DATA(in_bytes.data);
 		return MC_ERROR_CODE_PARSE_ADDRESS_FAILED;
+	}
 
 	return write_address_data(fd, address_data, in_bytes);
 }
@@ -810,7 +837,7 @@ mc_error_code_e mc_read_plc_type(int fd, char** type)
  */
 byte_array_info pack_mc_command(byte_array_info* mc_core, byte network_number, byte station_number)
 {
-	if (mc_core == NULL || mc_core->data == NULL || mc_core->length <= 0) {
+	if (mc_core == NULL || mc_core->data == NULL || mc_core->length <= 0 || mc_core->length > 65533) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Pack MC command parameter error: Invalid core command data");
 		byte_array_info empty_ret = { 0 };
 		return empty_ret;
@@ -910,11 +937,18 @@ mc_error_code_e mc_read_response(int fd, byte_array_info* response, int* read_co
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}
 
+	response->data = NULL;
+	response->length = 0;
+	*read_count = 0;
 	byte header[MIN_RESPONSE_HEADER_SIZE] = { 0 };
 	mc_error_code_e ret = mc_recv_exact(fd, header, MIN_RESPONSE_HEADER_SIZE);
 	if (ret != MC_ERROR_CODE_SUCCESS) {
 		mc_log_error(ret, "Receive response header failed");
 		return ret;
+	}
+
+	if (header[0] != 0xD0 || header[1] != 0) {
+		return MC_ERROR_CODE_RESPONSE_HEADER_FAILED;
 	}
 
 	int payload_with_end_code = (int)((unsigned int)header[7] | ((unsigned int)header[8] << 8));
@@ -946,6 +980,7 @@ mc_error_code_e mc_read_response(int fd, byte_array_info* response, int* read_co
 		ret = mc_recv_exact(fd, temp + MIN_RESPONSE_HEADER_SIZE, remain);
 		if (ret != MC_ERROR_CODE_SUCCESS) {
 			RELEASE_DATA(response->data);
+			response->data = NULL;
 			response->length = 0;
 			mc_log_error(ret, "Receive response payload failed");
 			return ret;
@@ -991,7 +1026,7 @@ mc_error_code_e mc_read_short(int fd, const char* address, short* val)
 	byte_array_info read_data;
 	memset(&read_data, 0, sizeof(read_data));
 	ret = read_word_value(fd, address, 1, &read_data);
-	if (ret == MC_ERROR_CODE_SUCCESS && read_data.length > 0)
+	if (ret == MC_ERROR_CODE_SUCCESS && read_data.length >= 2)
 	{
 		*val = bytes2short(read_data.data);
 		RELEASE_DATA(read_data.data);
@@ -1120,7 +1155,7 @@ mc_error_code_e mc_read_double(int fd, const char* address, double* val)
 
 mc_error_code_e mc_read_string(int fd, const char* address, int length, char** val)
 {
-	if (fd <= 0 || address == NULL || length <= 0 || val == NULL)
+	if (fd <= 0 || address == NULL || length <= 0 || length > 65532 || val == NULL)
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 
 	*val = NULL;
@@ -1175,6 +1210,8 @@ mc_error_code_e mc_write_short(int fd, const char* address, short val)
 	byte_array_info write_data;
 	memset(&write_data, 0, sizeof(write_data));
 	write_data.data = (byte*)malloc(write_len);
+	if (write_data.data == NULL)
+		return MC_ERROR_CODE_MALLOC_FAILED;
 	write_data.length = write_len;
 
 	short2bytes(val, write_data.data);
@@ -1190,6 +1227,8 @@ mc_error_code_e mc_write_ushort(int fd, const char* address, ushort val)
 	byte_array_info write_data;
 	memset(&write_data, 0, sizeof(write_data));
 	write_data.data = (byte*)malloc(write_len);
+	if (write_data.data == NULL)
+		return MC_ERROR_CODE_MALLOC_FAILED;
 	write_data.length = write_len;
 
 	ushort2bytes(val, write_data.data);
@@ -1205,6 +1244,8 @@ mc_error_code_e mc_write_int32(int fd, const char* address, int32 val)
 	byte_array_info write_data;
 	memset(&write_data, 0, sizeof(write_data));
 	write_data.data = (byte*)malloc(write_len);
+	if (write_data.data == NULL)
+		return MC_ERROR_CODE_MALLOC_FAILED;
 	write_data.length = write_len;
 
 	int2bytes(val, write_data.data);
@@ -1220,6 +1261,8 @@ mc_error_code_e mc_write_uint32(int fd, const char* address, uint32 val)
 	byte_array_info write_data;
 	memset(&write_data, 0, sizeof(write_data));
 	write_data.data = (byte*)malloc(write_len);
+	if (write_data.data == NULL)
+		return MC_ERROR_CODE_MALLOC_FAILED;
 	write_data.length = write_len;
 
 	uint2bytes(val, write_data.data);
@@ -1234,6 +1277,8 @@ mc_error_code_e mc_write_int64(int fd, const char* address, int64 val)
 	byte_array_info write_data;
 	memset(&write_data, 0, sizeof(write_data));
 	write_data.data = (byte*)malloc(write_len);
+	if (write_data.data == NULL)
+		return MC_ERROR_CODE_MALLOC_FAILED;
 	write_data.length = write_len;
 
 	bigInt2bytes(val, write_data.data);
@@ -1249,6 +1294,8 @@ mc_error_code_e mc_write_uint64(int fd, const char* address, uint64 val)
 	byte_array_info write_data;
 	memset(&write_data, 0, sizeof(write_data));
 	write_data.data = (byte*)malloc(write_len);
+	if (write_data.data == NULL)
+		return MC_ERROR_CODE_MALLOC_FAILED;
 	write_data.length = write_len;
 
 	ubigInt2bytes(val, write_data.data);
@@ -1264,6 +1311,8 @@ mc_error_code_e mc_write_float(int fd, const char* address, float val)
 	byte_array_info write_data;
 	memset(&write_data, 0, sizeof(write_data));
 	write_data.data = (byte*)malloc(write_len);
+	if (write_data.data == NULL)
+		return MC_ERROR_CODE_MALLOC_FAILED;
 	write_data.length = write_len;
 
 	float2bytes(val, write_data.data);
@@ -1279,6 +1328,8 @@ mc_error_code_e mc_write_double(int fd, const char* address, double val)
 	byte_array_info write_data;
 	memset(&write_data, 0, sizeof(write_data));
 	write_data.data = (byte*)malloc(write_len);
+	if (write_data.data == NULL)
+		return MC_ERROR_CODE_MALLOC_FAILED;
 	write_data.length = write_len;
 
 	double2bytes(val, write_data.data);
@@ -1287,7 +1338,7 @@ mc_error_code_e mc_write_double(int fd, const char* address, double val)
 
 mc_error_code_e mc_write_string(int fd, const char* address, int length, const char* val)
 {
-	if (fd <= 0 || address == NULL || val == NULL)
+	if (fd <= 0 || address == NULL || val == NULL || length <= 0 || length > 65522)
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 
 	int write_len = (length % 2) == 1 ? length + 1 : length;

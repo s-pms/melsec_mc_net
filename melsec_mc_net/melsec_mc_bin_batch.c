@@ -17,7 +17,7 @@ extern plc_network_address g_network_address;
 
 // Batch read boolean values
 mc_error_code_e mc_read_bool_batch(int fd, const char* address, int length, bool* values) {
-	if (fd <= 0 || address == NULL || values == NULL || length <= 0) {
+	if (fd <= 0 || address == NULL || values == NULL || length <= 0 || length > 65535) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Batch read boolean values parameter error");
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}
@@ -44,7 +44,7 @@ mc_error_code_e mc_read_bool_batch(int fd, const char* address, int length, bool
 
 // Batch read short integers
 mc_error_code_e mc_read_short_batch(int fd, const char* address, int length, short* values) {
-	if (fd <= 0 || address == NULL || values == NULL || length <= 0) {
+	if (fd <= 0 || address == NULL || values == NULL || length <= 0 || length > 65535) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Batch read short integers parameter error");
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}
@@ -71,7 +71,7 @@ mc_error_code_e mc_read_short_batch(int fd, const char* address, int length, sho
 
 // Batch read unsigned short integers
 mc_error_code_e mc_read_ushort_batch(int fd, const char* address, int length, ushort* values) {
-	if (fd <= 0 || address == NULL || values == NULL || length <= 0) {
+	if (fd <= 0 || address == NULL || values == NULL || length <= 0 || length > 65535) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Batch read unsigned short integers parameter error");
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}
@@ -98,7 +98,7 @@ mc_error_code_e mc_read_ushort_batch(int fd, const char* address, int length, us
 
 // Batch read 32-bit integers
 mc_error_code_e mc_read_int32_batch(int fd, const char* address, int length, int32* values) {
-	if (fd <= 0 || address == NULL || values == NULL || length <= 0) {
+	if (fd <= 0 || address == NULL || values == NULL || length <= 0 || length > 32767) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Batch read 32-bit integers parameter error");
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}
@@ -125,7 +125,7 @@ mc_error_code_e mc_read_int32_batch(int fd, const char* address, int length, int
 
 // Batch read unsigned 32-bit integers
 mc_error_code_e mc_read_uint32_batch(int fd, const char* address, int length, uint32* values) {
-	if (fd <= 0 || address == NULL || values == NULL || length <= 0) {
+	if (fd <= 0 || address == NULL || values == NULL || length <= 0 || length > 32767) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Batch read unsigned 32-bit integers parameter error");
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}
@@ -152,7 +152,7 @@ mc_error_code_e mc_read_uint32_batch(int fd, const char* address, int length, ui
 
 // Batch read floating point numbers
 mc_error_code_e mc_read_float_batch(int fd, const char* address, int length, float* values) {
-	if (fd <= 0 || address == NULL || values == NULL || length <= 0) {
+	if (fd <= 0 || address == NULL || values == NULL || length <= 0 || length > 32767) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Batch read floating point numbers parameter error");
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}
@@ -179,7 +179,7 @@ mc_error_code_e mc_read_float_batch(int fd, const char* address, int length, flo
 
 // Batch write boolean values
 mc_error_code_e mc_write_bool_batch(int fd, const char* address, int length, const bool* values) {
-	if (fd <= 0 || address == NULL || values == NULL || length <= 0) {
+	if (fd <= 0 || address == NULL || values == NULL || length <= 0 || length > 65535) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Batch write boolean values parameter error");
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}
@@ -207,7 +207,7 @@ mc_error_code_e mc_write_bool_batch(int fd, const char* address, int length, con
 
 // Batch write short integers
 mc_error_code_e mc_write_short_batch(int fd, const char* address, int length, const short* values) {
-	if (fd <= 0 || address == NULL || values == NULL || length <= 0) {
+	if (fd <= 0 || address == NULL || values == NULL || length <= 0 || length > 65535) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Batch write short integers parameter error");
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}
@@ -237,7 +237,7 @@ mc_error_code_e mc_write_short_batch(int fd, const char* address, int length, co
 
 // Batch write 32-bit integers
 mc_error_code_e mc_write_int32_batch(int fd, const char* address, int length, const int32* values) {
-	if (fd <= 0 || address == NULL || values == NULL || length <= 0) {
+	if (fd <= 0 || address == NULL || values == NULL || length <= 0 || length > 32767) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Batch write 32-bit integers parameter error");
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}
@@ -267,7 +267,7 @@ mc_error_code_e mc_write_int32_batch(int fd, const char* address, int length, co
 
 // Batch write unsigned 32-bit integers
 mc_error_code_e mc_write_uint32_batch(int fd, const char* address, int length, const uint32* values) {
-	if (fd <= 0 || address == NULL || values == NULL || length <= 0) {
+	if (fd <= 0 || address == NULL || values == NULL || length <= 0 || length > 32767) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Batch write unsigned 32-bit integers parameter error");
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}
@@ -297,7 +297,7 @@ mc_error_code_e mc_write_uint32_batch(int fd, const char* address, int length, c
 
 // Batch write floating point numbers
 mc_error_code_e mc_write_float_batch(int fd, const char* address, int length, const float* values) {
-	if (fd <= 0 || address == NULL || values == NULL || length <= 0) {
+	if (fd <= 0 || address == NULL || values == NULL || length <= 0 || length > 32767) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Batch write floating point numbers parameter error");
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}
@@ -327,7 +327,7 @@ mc_error_code_e mc_write_float_batch(int fd, const char* address, int length, co
 
 // Batch write unsigned short integers
 mc_error_code_e mc_write_ushort_batch(int fd, const char* address, int length, const ushort* values) {
-	if (fd <= 0 || address == NULL || values == NULL || length <= 0) {
+	if (fd <= 0 || address == NULL || values == NULL || length <= 0 || length > 65535) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Batch write unsigned short integers parameter error");
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}

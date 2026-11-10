@@ -182,7 +182,8 @@ static bool mc_ascii_format_device_number(const melsec_mc_address_data* address_
 		return false;
 	}
 
-	if (address_data->address_start < 0) {
+	if (address_data->address_start < 0 ||
+		address_data->address_start > (address_data->data_type.from_base == 16 ? 0xFFFFFF : 999999)) {
 		return false;
 	}
 
@@ -374,7 +375,7 @@ static mc_error_code_e mc_recv_exact(int fd, byte* buffer, int bytes_to_read)
 static byte_array_info pack_mc_ascii_command(byte_array_info* mc_core, byte network_number, byte station_number)
 {
 	byte_array_info empty_ret = { 0 };
-	if (mc_core == NULL || mc_core->data == NULL || mc_core->length <= 0) {
+	if (mc_core == NULL || mc_core->data == NULL || mc_core->length <= 0 || mc_core->length > 65531) {
 		mc_log_error(MC_ERROR_CODE_INVALID_PARAMETER, "Pack ASCII MC command parameter error");
 		return empty_ret;
 	}
@@ -433,6 +434,9 @@ static mc_error_code_e mc_ascii_read_response(int fd, byte_array_info* response,
 	}
 
 	ushort payload_with_end_code = 0;
+	if (memcmp(header, "D000", 4) != 0) {
+		return MC_ERROR_CODE_RESPONSE_HEADER_FAILED;
+	}
 	if (!mc_ascii_parse_u16_be(header + 14, &payload_with_end_code) || payload_with_end_code < 4) {
 		mc_log_error(MC_ERROR_CODE_RESPONSE_HEADER_FAILED, "Invalid ASCII response length field");
 		return MC_ERROR_CODE_RESPONSE_HEADER_FAILED;
@@ -672,6 +676,12 @@ static mc_error_code_e read_bool_value(int fd, const char* address, int length, 
 	}
 
 	ret = mc_ascii_parse_read_response(response, out_bytes, true);
+	if (ret == MC_ERROR_CODE_SUCCESS && out_bytes->length != length) {
+		RELEASE_DATA(out_bytes->data);
+		out_bytes->data = NULL;
+		out_bytes->length = 0;
+		ret = MC_ERROR_CODE_RESPONSE_HEADER_FAILED;
+	}
 	RELEASE_DATA(response.data);
 	return ret;
 }
@@ -716,6 +726,12 @@ static mc_error_code_e read_word_value(int fd, const char* address, int length, 
 	}
 
 	ret = mc_ascii_parse_read_response(response, out_bytes, false);
+	if (ret == MC_ERROR_CODE_SUCCESS && out_bytes->length != length * 2) {
+		RELEASE_DATA(out_bytes->data);
+		out_bytes->data = NULL;
+		out_bytes->length = 0;
+		ret = MC_ERROR_CODE_RESPONSE_HEADER_FAILED;
+	}
 	RELEASE_DATA(response.data);
 	return ret;
 }
@@ -1008,7 +1024,7 @@ mc_error_code_e mc_ascii_read_double(int fd, const char* address, double* val)
 
 mc_error_code_e mc_ascii_read_string(int fd, const char* address, int length, char** val)
 {
-	if (fd <= 0 || address == NULL || length <= 0 || val == NULL) {
+	if (fd <= 0 || address == NULL || length <= 0 || length > 32764 || val == NULL) {
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}
 
@@ -1179,7 +1195,7 @@ mc_error_code_e mc_ascii_write_double(int fd, const char* address, double val)
 
 mc_error_code_e mc_ascii_write_string(int fd, const char* address, int length, const char* val)
 {
-	if (fd <= 0 || address == NULL || val == NULL || length <= 0) {
+	if (fd <= 0 || address == NULL || val == NULL || length <= 0 || length > 32754) {
 		return MC_ERROR_CODE_INVALID_PARAMETER;
 	}
 

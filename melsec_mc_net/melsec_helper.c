@@ -115,12 +115,12 @@ byte_array_info build_write_word_core_command(melsec_mc_address_data address_dat
 		if (value.data != NULL)
 		{
 			memcpy(command + 10, value.data, val_len);
-			RELEASE_DATA(value.data);
 		}
 
 		length = 10 + val_len;
 	}
 
+	RELEASE_DATA(value.data);
 	byte_array_info ret = { 0 };
 	ret.data = command;
 	ret.length = length;
@@ -419,7 +419,7 @@ byte_array_info trans_bool_array_to_byte_data(bool_array_info value)
 				if (value.data[i * 2 + 0])
 					out[i] += 0x10;
 
-				if ((i * 2 + 1) < length)
+				if ((i * 2 + 1) < value.length)
 				{
 					if (value.data[i * 2 + 1])
 						out[i] += 0x01;
@@ -459,63 +459,35 @@ bool check_CRC(byte_array_info arr_data)
 
 mc_error_code_e mc_parse_read_response(byte_array_info response, byte_array_info* data)
 {
-	mc_error_code_e ret = MC_ERROR_CODE_FAILED;
-	if (response.length == 0)
-		return MC_ERROR_CODE_INVALID_PARAMETER;
-
-	int min = 11;
-	byte count[2] = { response.data[min - 3] , response.data[min - 4] };
-	byte code[2] = { response.data[min - 2] , response.data[min - 1] };
-
-	uint16_t rsCount = count[0] * 256 + count[1] - 2;
-	uint16_t rsCode = code[0] * 256 + code[1];
-	if (rsCode == 0 && rsCount == (response.length - min))
-		ret = MC_ERROR_CODE_SUCCESS;
-
-	if (rsCount > 0 && (data != NULL))
-	{
-		data->data = (byte*)malloc(rsCount);
-		if (data->data != NULL)
-		{
-			memset(data->data, 0, rsCount);
-			memcpy(data->data, response.data + 11, rsCount);
-			data->length = rsCount;
-		}
-		else
-			ret = MC_ERROR_CODE_MALLOC_FAILED;
+	if (data != NULL) {
+		data->data = NULL;
+		data->length = 0;
 	}
-	return ret;
+	if (response.data == NULL || response.length <= 0)
+		return MC_ERROR_CODE_INVALID_PARAMETER;
+	if (response.length < MIN_RESPONSE_HEADER_SIZE || response.data[0] != 0xD0 || response.data[1] != 0)
+		return MC_ERROR_CODE_RESPONSE_HEADER_FAILED;
+
+	int frame_length = (int)response.data[7] | ((int)response.data[8] << 8);
+	if (frame_length < 2 || frame_length != response.length - 9)
+		return MC_ERROR_CODE_RESPONSE_HEADER_FAILED;
+	if (response.data[9] != 0 || response.data[10] != 0)
+		return MC_ERROR_CODE_FAILED;
+
+	int payload_length = frame_length - 2;
+	if (data != NULL && payload_length > 0) {
+		data->data = (byte*)malloc((size_t)payload_length);
+		if (data->data == NULL)
+			return MC_ERROR_CODE_MALLOC_FAILED;
+		memcpy(data->data, response.data + MIN_RESPONSE_HEADER_SIZE, (size_t)payload_length);
+		data->length = payload_length;
+	}
+	return MC_ERROR_CODE_SUCCESS;
 }
 
 mc_error_code_e mc_parse_write_response(byte_array_info response, byte_array_info* data)
 {
-	mc_error_code_e ret = MC_ERROR_CODE_FAILED;
-	if (response.length == 0)
-		return MC_ERROR_CODE_INVALID_PARAMETER;
-
-	int min = 11;
-	byte count[2] = { response.data[min - 3] , response.data[min - 4] };
-	byte code[2] = { response.data[min - 2] , response.data[min - 1] };
-
-	uint16_t rsCount = count[0] * 256 + count[1] - 2;
-	uint16_t rsCode = code[0] * 256 + code[1];
-	if (rsCode == 0 && rsCount == (response.length - min))
-		ret = MC_ERROR_CODE_SUCCESS;
-
-	//Return content after code
-	if (rsCount > 2 && (data != NULL))
-	{
-		data->data = (byte*)malloc(rsCount);
-		if (data->data == NULL)
-			ret = MC_ERROR_CODE_MALLOC_FAILED;
-		else
-		{
-			memset(data->data, 0, rsCount);
-			memcpy(data->data, response.data + 11, rsCount);
-			data->length = rsCount;
-		}
-	}
-	return ret;
+	return mc_parse_read_response(response, data);
 }
 
 bool mc_try_send_msg(int fd, byte_array_info* in_bytes)

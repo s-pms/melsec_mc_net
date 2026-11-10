@@ -6,7 +6,6 @@
 
 #include "melsec_mc_comm.h"
 #include <errno.h>
-#include <limits.h>
 #include <string.h>
 
 static bool mc_try_parse_address_number(const char* address, int frombase, int* out_value) {
@@ -23,7 +22,7 @@ static bool mc_try_parse_address_number(const char* address, int frombase, int* 
 		return false;
 	}
 
-	if (parsed_value < 0 || parsed_value > INT_MAX) {
+	if (parsed_value < 0 || parsed_value > 0xFFFFFF) {
 		return false;
 	}
 
@@ -57,7 +56,7 @@ int mc_convert_string_to_int(const char* address, int frombase) {
 }
 
 bool mc_analysis_address(const char* address, int length, melsec_mc_address_data* out_address_data) {
-	if (address == NULL || strlen(address) == 0 || out_address_data == NULL || length <= 0)
+	if (address == NULL || strlen(address) == 0 || out_address_data == NULL || length <= 0 || length > 65535)
 		return false;
 
 	memset((void*)out_address_data, 0, sizeof(*out_address_data));
